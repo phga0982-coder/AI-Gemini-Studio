@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#14161a">
+  <title>Đường Quỷ: Chuyến Xe Cùng H</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23181a1f'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='28' fill='%23fbbf24'%3EH%3C/text%3E%3C/svg%3E">
+  <meta name="description" content="Game 3D sinh tồn trên xe bán tải từ Điểm A tới Điểm B cùng H, tối ưu cho màn hình ngang điện thoại và điều khiển cảm ứng.">
+  <meta property="og:title" content="Đường Quỷ: Chuyến Xe Cùng H">
+  <meta property="og:description" content="Game 3D sinh tồn trên xe bán tải từ Điểm A tới Điểm B cùng H, tối ưu cho màn hình ngang điện thoại và điều khiển cảm ứng.">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="hurt-vignette"></div>
+
+  <!-- PORTRAIT ORIENTATION PROMPT (Mobile) -->
+  <div id="rotate-overlay" style="display:none">
+    <div class="rotate-box">
+      <div class="phone-icon" aria-hidden="true">
+        <div class="phone-screen"></div>
+      </div>
+      <h2>XOAY NGANG ĐIỆN THOẠI</h2>
+      <p>Game được thiết kế cho <b>màn hình ngang (Landscape)</b> để ngắm bắn và điều khiển thoải mái bằng hai tay.</p>
+      <button id="btn-dismiss-rotate" class="btn-act">Vẫn chơi màn hình dọc</button>
+    </div>
+  </div>
+
+  <!-- TITLE SCREEN (over live 3D scene!) -->
+  <div id="title-screen" class="overlay">
+    <div class="title-card">
+      <div class="title-kicker">XƯỞNG MÁY 3D · PHIÊN BẢN MOBILE NGANG</div>
+      <h1>ĐƯỜNG QUỶ: <span>CHUYẾN XE CÙNG H</span></h1>
+      <p class="title-desc">
+        Xuất phát tại <b>Trạm Khởi Đầu (Điểm A)</b> với cây gậy sắt, tìm nhặt súng, xăng, đạn, y tế trên mặt đất và nhảy lên cốp sau xe bán tải của <b>H</b> để vượt <b>5.000m</b> tới <b>Điểm B</b>!
+      </p>
+      <div class="title-controls desktop-only">
+        <span><b>WASD</b> Đi chuyển</span>
+        <span><b>Shift</b> Chạy nhanh</span>
+        <span><b>Space</b> Nhảy lên cốp xe</span>
+        <span><b>E</b> Nhặt đồ</span>
+        <span><b>Chuột</b> Ngắm / Bắn</span>
+        <span><b>G</b> Chạy / dừng xe (khi chạm xe)</span>
+        <span><b>1-3</b> Đổi vũ khí</span>
+        <span><b>R</b> Nạp đạn</span>
+        <span><b>F</b> Đổ xăng</span>
+        <span><b>Q</b> Hồi máu</span>
+        <span><b>U</b> Nâng cấp</span>
+      </div>
+      <div class="title-controls mobile-only">
+        <span><b>Cần trái + CHẠY</b> Di chuyển</span>
+        <span><b>NHẢY</b> Lên cốp bán tải</span>
+        <span><b>NHẶT</b> Nhặt súng &amp; đồ dưới đất</span>
+        <span><b>Vuốt màn / BẮN</b> Ngắm &amp; bắn</span>
+        <span><b>Chạm xe</b> Hiện nút CHẠY XE</span>
+      </div>
+      <div class="title-btns">
+        <button id="btn-play" class="btn-primary">BẮT ĐẦU HÀNH TRÌNH (A → B)</button>
+        <button id="btn-title-sens" class="btn-fs-pill" title="Chỉnh độ nhạy">🎚 Độ nhạy</button>
+        <button id="btn-title-fs" class="btn-fs-pill" title="Phóng toàn màn hình">⛶ Toàn màn hình</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud">
+    <!-- Top Route Progress Bar A -> B -->
+    <div class="hud-top">
+      <div class="route-box">
+        <div class="route-meta">
+          <span id="zone-text">Điểm A · Trạm Khởi Đầu</span>
+          <span id="dist-text">0 / 5000m</span>
+          <span id="time-badge">☀ Ban ngày</span>
+        </div>
+        <div class="route-track">
+          <span class="route-end a">A</span>
+          <div class="route-line">
+            <div id="route-fill"></div>
+            <span class="cp-dot" style="left:18%"></span>
+            <span class="cp-dot" style="left:36%"></span>
+            <span class="cp-dot" style="left:54%"></span>
+            <span class="cp-dot" style="left:72%"></span>
+            <span class="cp-dot boss" style="left:88%"></span>
+            <div id="route-truck">🚚</div>
+          </div>
+          <span class="route-end b">B</span>
+        </div>
+      </div>
+
+      <!-- Player & Vehicle Stats -->
+      <div class="stats-box">
+        <div class="stat-row">
+          <span class="lbl">❤ BẠN</span>
+          <div class="bar"><div id="hp-bar-top" class="fill crimson"></div></div>
+          <span id="hp-val-top" class="mono">100</span>
+        </div>
+        <div class="stat-row">
+          <span class="lbl">⛽ XĂNG</span>
+          <div class="bar"><div id="fuel-bar" class="fill amber"></div></div>
+          <span id="fuel-val" class="mono">100/100</span>
+        </div>
+        <div class="stat-row">
+          <span class="lbl">🛡 XE</span>
+          <div class="bar"><div id="truck-hp-bar" class="fill emerald"></div></div>
+          <span id="truck-hp-val" class="mono">120/120</span>
+        </div>
+        <div class="stat-chips">
+          <span>★ <b id="gold-val">40</b></span>
+          <span>💀 <b id="kill-val">0</b></span>
+          <div class="chip-btns">
+            <button id="btn-settings" class="chip-icon-btn" title="Cài đặt độ nhạy">🎚</button>
+            <button id="btn-fullscreen" class="chip-icon-btn fs-btn" title="Phóng toàn màn hình">⛶ Full</button>
+            <button id="btn-mute" class="chip-icon-btn" title="Bật/tắt âm thanh">🔊</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Crosshair -->
+    <div id="crosshair">
+      <span class="ch-t"></span><span class="ch-b"></span>
+      <span class="ch-l"></span><span class="ch-r"></span>
+      <span class="ch-dot"></span>
+    </div>
+
+    <!-- Companion H speech bubble -->
+    <div id="h-chat"></div>
+    <div id="toasts"></div>
+
+    <!-- Desktop Bottom Left: Player HP & Keys -->
+    <div class="hud-bl">
+      <div class="hp-panel">
+        <div class="hp-head"><span>BẠN</span><span id="hp-val" class="mono">100/100</span></div>
+        <div class="bar lg"><div id="hp-bar" class="fill crimson"></div></div>
+      </div>
+      <div class="key-strip">
+        <span>[Space] Nhảy</span><span>[Shift] Chạy</span><span>[E] Nhặt</span>
+        <span>[1-3] Vũ khí</span><span>[F] Xăng</span><span>[Q] Y tế</span>
+      </div>
+    </div>
+
+    <!-- Bottom Center Weapon Quick-Select Bar & Contextual Pickup Prompt -->
+    <div class="bottom-center-stack">
+      <button id="btn-pickup" class="btn-pickup" style="display:none">✋ NHẶT</button>
+      <div id="weapon-bar" class="weapon-bar">
+        <button class="wp-tab active" data-wp="0">1 · Gậy</button>
+        <button class="wp-tab locked" data-wp="1">🔒 Lục</button>
+        <button class="wp-tab locked" data-wp="2">🔒 Shotgun</button>
+      </div>
+    </div>
+
+    <!-- Mobile Left Sprint Toggle + Virtual Joystick -->
+    <button id="btn-sprint" class="touch-ui btn-touch-sprint" aria-label="Chạy nhanh">🏃<span>CHẠY</span></button>
+    <div id="joy-zone" class="touch-ui" aria-label="Di chuyển">
+      <div id="joy-base">
+        <div id="joy-knob"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Right: Weapon Info, Truck Actions -->
+    <div class="hud-br">
+      <div class="weapon-panel">
+        <div class="wp-top">
+          <b id="weapon-name">Gậy sắt</b>
+          <span id="cargo-info" class="mono">⛽ 2 · ✚ 2</span>
+        </div>
+        <div id="ammo-val" class="ammo mono">∞</div>
+      </div>
+
+      <div class="action-btns">
+        <button id="btn-heal" class="btn-act btn-quick">✚ <span id="heal-count">2</span></button>
+        <button id="btn-refuel" class="btn-act btn-quick">⛽ <span id="refuel-count">2</span></button>
+        <button id="btn-drive" class="btn-act btn-drive-pop" style="display:none">🚚 CHẠY XE</button>
+        <button id="btn-upgrade" class="btn-act gold">⚙ Nâng cấp</button>
+      </div>
+    </div>
+
+    <!-- Mobile Right-Thumb Combat Buttons -->
+    <div id="combat-pad" class="touch-ui">
+      <button id="btn-jump" class="btn-touch-jump" aria-label="Nhảy">⬆<span>NHẢY</span></button>
+      <button id="btn-reload" class="btn-touch-sm" aria-label="Nạp đạn">↻<span>NẠP</span></button>
+      <button id="btn-fire" class="btn-touch-fire" aria-label="Bắn"><span>BẮN</span></button>
+    </div>
+  </div>
+
+  <!-- SETTINGS / SENSITIVITY MODAL -->
+  <div id="settings-modal" class="overlay" style="display:none">
+    <div class="modal-card settings-card">
+      <div class="modal-head">
+        <h2>CÀI ĐẶT ĐIỀU KHIỂN</h2>
+        <button id="btn-settings-fs" class="btn-act gold">⛶ Toàn màn hình</button>
+      </div>
+      <div class="setting-row">
+        <div class="setting-top">
+          <label for="sens-slider"><b>Độ nhạy xoay camera / ngắm</b></label>
+          <span id="sens-val" class="mono gold-txt">1.0x</span>
+        </div>
+        <input id="sens-slider" type="range" min="0.3" max="2.5" step="0.1" value="1.0">
+        <div class="sens-presets">
+          <button class="btn-act sens-preset" data-sens="0.6">Chậm (0.6x)</button>
+          <button class="btn-act sens-preset" data-sens="1.0">Chuẩn (1.0x)</button>
+          <button class="btn-act sens-preset" data-sens="1.6">Nhanh (1.6x)</button>
+          <button class="btn-act sens-preset" data-sens="2.2">Siêu nhạy (2.2x)</button>
+        </div>
+      </div>
+      <button id="btn-close-settings" class="btn-primary sm">XONG</button>
+    </div>
+  </div>
+
+  <!-- UPGRADE MODAL -->
+  <div id="upgrade-modal" class="overlay" style="display:none">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>XƯỞNG NÂNG CẤP XE BÁN TẢI</h2>
+        <div class="gold-pill">★ <span id="upg-gold">0</span> Vàng</div>
+      </div>
+      <div id="upg-list" class="upg-list"></div>
+      <button id="btn-close-upg" class="btn-primary sm">ĐÓNG</button>
+    </div>
+  </div>
+
+  <!-- END SCREEN (Victory / Game Over) -->
+  <div id="end-screen" class="overlay" style="display:none">
+    <div class="title-card">
+      <h1 id="end-title">KẾT THÚC</h1>
+      <p id="end-sub" class="title-desc"></p>
+      <div id="end-stats" class="end-stats mono"></div>
+      <button id="btn-retry" class="btn-primary">CHƠI LẠI</button>
+    </div>
+  </div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./js/person_core.js"></script>
+  <script src="./js/houses.js"></script>
+  <script src="./js/truck.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/game.js"></script>
+</body>
+</html>
